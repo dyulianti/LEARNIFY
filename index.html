@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="id" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Learnify</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        heading: ['JetBrains Mono', 'monospace'],
+        body: ['Space Grotesk', 'sans-serif']
+      },
+      colors: {
+        bg: '#0a0e1a',
+        surface: '#131829',
+        accent: '#00e5ff',
+        action: '#7c3aed',
+        text: '#e0e7ff'
+      }
+    }
+  }
+}
+</script>
+  <style>
+html, body { height: 100%; margin: 0; overflow: hidden; }
+* { box-sizing: border-box; }
+@keyframes glow { 0%,100%{box-shadow:0 0 20px rgba(0,229,255,.2)} 50%{box-shadow:0 0 40px rgba(0,229,255,.4)} }
+@keyframes fadeUp { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+@keyframes typewriter { from{width:0} to{width:100%} }
+@keyframes blink { 50%{border-color:transparent} }
+@keyframes pulse-ring { 0%{transform:scale(.8);opacity:1} 100%{transform:scale(1.4);opacity:0} }
+@keyframes slideIn { from{opacity:0;transform:translateX(-20px)} to{opacity:1;transform:translateX(0)} }
+@keyframes countUp { from{opacity:0;transform:scale(.5)} to{opacity:1;transform:scale(1)} }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+@keyframes popIn { from{transform:scale(0) rotate(-10deg);opacity:0} to{transform:scale(1) rotate(0);opacity:1} }
+.anim-fade { animation: fadeUp .6s ease both }
+.anim-d1 { animation-delay:.1s } .anim-d2 { animation-delay:.2s } .anim-d3 { animation-delay:.3s } .anim-d4 { animation-delay:.4s }
+.glow-box { animation: glow 3s ease-in-out infinite }
+.drag-over { border-color: #00e5ff !important; background: rgba(0,229,255,.1) !important; }
+.badge-pop { animation: popIn .4s ease both }
+.shake { animation: shake .3s ease }
+::-webkit-scrollbar { width:6px } ::-webkit-scrollbar-track { background:#131829 } ::-webkit-scrollbar-thumb { background:#7c3aed; border-radius:3px }
+.grid-bg { background-image: radial-gradient(circle at 1px 1px, rgba(0,229,255,.06) 1px, transparent 0); background-size: 40px 40px; }
+</style>
+  <style>body { box-sizing: border-box; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-bg text-text font-body">
+  <div id="app" class="h-full w-full overflow-auto grid-bg"></div>
+  <script>
+// ─── State Management ───
+const APP = {
+  currentPage: 'splash',
+  user: null,
+  users: JSON.parse(localStorage.getItem('learnify_users') || '[]'),
+  scores: JSON.parse(localStorage.getItem('learnify_scores') || '{}'),
+  progress: JSON.parse(localStorage.getItem('learnify_progress') || '{}'),
+  badges: JSON.parse(localStorage.getItem('learnify_badges') || '{}'),
+  config: { app_title: 'Learnify', welcome_text: 'Selamat Datang di Learnify' }
+};
+
+function save() {
+  localStorage.setItem('learnify_users', JSON.stringify(APP.users));
+  localStorage.setItem('learnify_scores', JSON.stringify(APP.scores));
+  localStorage.setItem('learnify_progress', JSON.stringify(APP.progress));
+  localStorage.setItem('learnify_badges', JSON.stringify(APP.badges));
+}
+
+function nav(page, data) { APP.currentPage = page; APP.pageData = data; render(); }
+
+// ─── Materials Database ───
+const MATERIALS = {
+  hardware: {
+    title: 'Hardware Komputer', icon: 'cpu', color: '#00e5ff',
+    lessons: [
+      { title: 'Apa itu Hardware?', content: 'Hardware adalah komponen fisik komputer yang dapat dilihat dan disentuh. Hardware mencakup semua perangkat keras yang membangun sebuah sistem komputer.', terms: { 'CPU': 'Central Processing Unit - otak komputer yang memproses semua instruksi', 'RAM': 'Random Access Memory - memori sementara untuk menyimpan data aktif', 'GPU': 'Graphics Processing Unit - prosesor khusus grafis' } },
+      { title: 'Komponen Utama PC', content: 'Sebuah PC terdiri dari: Motherboard sebagai papan sirkuit utama, CPU sebagai prosesor, RAM untuk memori, Storage (HDD/SSD) untuk penyimpanan, PSU untuk daya listrik, dan Casing sebagai pelindung.', terms: { 'Motherboard': 'Papan sirkuit utama tempat semua komponen terhubung', 'SSD': 'Solid State Drive - penyimpanan cepat tanpa piringan berputar', 'PSU': 'Power Supply Unit - sumber daya listrik komputer' } },
+      { title: 'Perangkat Input & Output', content: 'Input device: keyboard, mouse, scanner, microphone, webcam. Output device: monitor, printer, speaker, projector. Beberapa perangkat bersifat I/O seperti touchscreen.', terms: { 'Peripheral': 'Perangkat tambahan yang terhubung ke komputer', 'Touchscreen': 'Layar sentuh yang berfungsi sebagai input sekaligus output' } }
+    ]
+  },
+  software: {
+    title: 'Software & Sistem Operasi', icon: 'layers', color: '#7c3aed',
+    lessons: [
+      { title: 'Jenis-Jenis Software', content: 'Software dibagi menjadi: System Software (OS, driver), Application Software (browser, office), dan Programming Software (IDE, compiler). Setiap jenis memiliki fungsi berbeda.', terms: { 'OS': 'Operating System - software yang mengelola seluruh sumber daya komputer', 'Driver': 'Software penghubung antara hardware dan OS', 'IDE': 'Integrated Development Environment - alat pengembangan kode' } },
+      { title: 'Sistem Operasi Populer', content: 'Windows (Microsoft) untuk PC umum, macOS (Apple) untuk Mac, Linux (Open Source) untuk server dan developer, Android & iOS untuk mobile.', terms: { 'Open Source': 'Software yang kode sumbernya terbuka untuk umum', 'Kernel': 'Inti dari sistem operasi yang mengelola hardware' } }
+    ]
+  },
+  network: {
+    title: 'Jaringan Komputer', icon: 'wifi', color: '#f59e0b',
+    lessons: [
+      { title: 'Dasar Jaringan', content: 'Jaringan komputer menghubungkan dua atau lebih perangkat untuk berbagi data. Jenis: LAN (lokal), MAN (kota), WAN (luas/internet). Komponen: router, switch, modem, kabel/wireless.', terms: { 'LAN': 'Local Area Network - jaringan area lokal', 'IP Address': 'Alamat unik setiap perangkat di jaringan', 'Router': 'Perangkat yang mengarahkan lalu lintas data antar jaringan' } },
+      { title: 'Internet & Protokol', content: 'Internet menggunakan protokol TCP/IP. HTTP/HTTPS untuk web, FTP untuk transfer file, SMTP untuk email. DNS mengubah nama domain menjadi IP address.', terms: { 'TCP/IP': 'Transmission Control Protocol/Internet Protocol', 'DNS': 'Domain Name System - penerjemah nama domain', 'HTTPS': 'HTTP Secure - protokol web terenkripsi' } }
+    ]
+  },
+  coding: {
+    title: 'Coding Dasar', icon: 'code', color: '#10b981',
+    lessons: [
+      { title: 'Pengenalan Programming', content: 'Programming adalah proses menulis instruksi untuk komputer. Bahasa populer: Python (mudah dipelajari), JavaScript (web), Java (enterprise), C++ (sistem). Konsep dasar: variabel, kondisi, perulangan, fungsi.', terms: { 'Variabel': 'Wadah untuk menyimpan data dalam program', 'Fungsi': 'Blok kode yang dapat dipanggil berulang kali', 'Loop': 'Perulangan - menjalankan kode berulang kali' } },
+      { title: 'HTML & CSS Dasar', content: 'HTML (HyperText Markup Language) membuat struktur halaman web. CSS (Cascading Style Sheets) mengatur tampilan. Bersama JavaScript, ketiganya membentuk fondasi web development.', terms: { 'Tag': 'Penanda dalam HTML seperti <p>, <div>, <h1>', 'Selector': 'Cara CSS memilih elemen HTML untuk diberi style', 'Responsive': 'Desain yang menyesuaikan dengan ukuran layar' } }
+    ]
+  }
+};
+
+const FAQ_DATA = [
+  { q: 'Apa itu CPU?', a: 'CPU (Central Processing Unit) adalah otak komputer yang memproses semua instruksi dan perhitungan.' },
+  { q: 'Perbedaan RAM dan ROM?', a: 'RAM bersifat sementara (hilang saat mati), ROM bersifat permanen. RAM untuk data aktif, ROM untuk instruksi dasar.' },
+  { q: 'Apa itu HTML?', a: 'HTML (HyperText Markup Language) adalah bahasa markup untuk membuat struktur halaman web.' },
+  { q: 'Apa fungsi router?', a: 'Router mengarahkan lalu lintas data antar jaringan dan menghubungkan jaringan lokal ke internet.' },
+  { q: 'Apa itu open source?', a: 'Open source adalah software yang kode sumbernya terbuka dan dapat dimodifikasi oleh siapa saja.' },
+  { q: 'Apa perbedaan HDD dan SSD?', a: 'HDD menggunakan piringan berputar (lebih lambat, lebih murah), SSD menggunakan chip flash (lebih cepat, lebih mahal).' },
+  { q: 'Apa itu IP Address?', a: 'IP Address adalah alamat unik yang diberikan ke setiap perangkat yang terhubung ke jaringan.' },
+  { q: 'Bahasa pemrograman apa yang paling mudah?', a: 'Python sering dianggap paling mudah untuk pemula karena sintaksnya yang sederhana dan mudah dibaca.' },
+  { q: 'Apa itu firewall?', a: 'Firewall adalah sistem keamanan yang memonitor dan mengontrol lalu lintas jaringan masuk dan keluar.' },
+  { q: 'Apa itu cloud computing?', a: 'Cloud computing adalah penyediaan layanan komputasi (server, storage, database) melalui internet.' }
+];
+
+const BADGES = [
+  { id: 'novice', name: 'IT Novice', desc: 'Selesaikan 1 modul', icon: '🌱', req: p => Object.values(p).some(v => v >= 100) },
+  { id: 'explorer', name: 'Tech Explorer', desc: 'Selesaikan 2 modul', icon: '🔍', req: p => Object.values(p).filter(v => v >= 100).length >= 2 },
+  { id: 'architect', name: 'System Architect', desc: 'Selesaikan semua modul', icon: '🏗️', req: p => Object.values(p).filter(v => v >= 100).length >= 4 },
+  { id: 'quizmaster', name: 'Quiz Master', desc: 'Skor kuis 100%', icon: '🧠', req: (p, s) => Object.values(s).some(v => v >= 100) },
+  { id: 'gamer', name: 'Game Champion', desc: 'Skor game ≥ 80', icon: '🎮', req: (p, s) => (s.dragdrop || 0) >= 80 }
+];
+
+// ─── Render Engine ───
+function render() {
+  const app = document.getElementById('app');
+  const pages = { splash: renderSplash, register: renderRegister, dashboard: renderDashboard, material: renderMaterial, lesson: renderLesson, quiz: renderQuiz, qa: renderQA, game: renderGame, leaderboard: renderLeaderboard, feedback: renderFeedback, badges: renderBadges, flowchart: renderFlowchart };
+  app.innerHTML = (pages[APP.currentPage] || renderDashboard)();
+  lucide.createIcons();
+  if (APP.currentPage === 'game') initDragDrop();
+  if (APP.currentPage === 'splash') setTimeout(() => { if (APP.currentPage === 'splash') nav(APP.user ? 'dashboard' : 'register'); }, 3500);
+}
+
+// ─── Pages ───
+function renderSplash() {
+  return `<div class="h-full flex flex-col items-center justify-center relative overflow-hidden">
+    <div class="absolute inset-0 opacity-20">
+      ${Array.from({length:20}, (_,i) => `<div class="absolute rounded-full bg-accent" style="width:${4+Math.random()*8}px;height:${4+Math.random()*8}px;left:${Math.random()*100}%;top:${Math.random()*100}%;animation:pulse-ring ${2+Math.random()*3}s ease-in-out infinite;animation-delay:${Math.random()*2}s"></div>`).join('')}
+    </div>
+    <div class="relative z-10 text-center">
+      <div class="w-24 h-24 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-accent to-action flex items-center justify-center glow-box anim-fade">
+        <i data-lucide="terminal" class="w-12 h-12 text-bg"></i>
+      </div>
+      <h1 class="font-heading text-4xl md:text-5xl font-bold text-accent anim-fade anim-d1" id="splash-title">Learnify</h1>
+      <p class="mt-3 text-lg text-text/60 anim-fade anim-d2">Platform Belajar IT Interaktif</p>
+      <div class="mt-8 flex gap-2 justify-center anim-fade anim-d3">
+        ${[0,1,2].map(i => `<div class="w-3 h-3 rounded-full bg-accent" style="animation:pulse-ring 1.5s ease infinite;animation-delay:${i*.3}s"></div>`).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function renderRegister() {
+  return `<div class="h-full flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-surface rounded-2xl p-8 border border-white/5 anim-fade">
+      <div class="flex items-center gap-3 mb-8">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-action flex items-center justify-center">
+          <i data-lucide="terminal" class="w-5 h-5 text-bg"></i>
+        </div>
+        <h1 class="font-heading text-xl font-bold text-accent">Learnify</h1>
+      </div>
+      <h2 class="text-2xl font-bold mb-2">Buat Akun Baru</h2>
+      <p class="text-text/50 mb-6 text-sm">Mulai perjalanan belajar IT-mu sekarang</p>
+      <form id="regForm" onsubmit="handleRegister(event)">
+        <label for="regName" class="block text-sm font-medium mb-1.5 text-text/70">Nama Lengkap</label>
+        <input id="regName" type="text" required placeholder="Masukkan namamu" class="w-full mb-4 px-4 py-3 bg-bg border border-white/10 rounded-xl text-text focus:border-accent focus:outline-none transition">
+        <label for="regEmail" class="block text-sm font-medium mb-1.5 text-text/70">Email</label>
+        <input id="regEmail" type="email" required placeholder="email@sekolah.id" class="w-full mb-4 px-4 py-3 bg-bg border border-white/10 rounded-xl text-text focus:border-accent focus:outline-none transition">
+        <label for="regClass" class="block text-sm font-medium mb-1.5 text-text/70">Kelas</label>
+        <select id="regClass" required class="w-full mb-6 px-4 py-3 bg-bg border border-white/10 rounded-xl text-text focus:border-accent focus:outline-none transition">
+          <option value="">Pilih Kelas</option>
+          <option>X (Sepuluh)</option><option>XI (Sebelas)</option><option>XII (Dua Belas)</option>
+        </select>
+        <button type="submit" class="w-full py-3 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-xl hover:opacity-90 transition">Daftar & Mulai Belajar</button>
+      </form>
+      <div id="regMsg" class="mt-3 text-center text-sm hidden"></div>
+    </div>
+  </div>`;
+}
+
+function handleRegister(e) {
+  e.preventDefault();
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim();
+  const kelas = document.getElementById('regClass').value;
+  if (!name || !email || !kelas) return;
+  const existing = APP.users.find(u => u.email === email);
+  if (existing) { APP.user = existing; save(); nav('dashboard'); return; }
+  const user = { id: Date.now().toString(), name, email, kelas, avatar: name.charAt(0).toUpperCase(), joined: new Date().toISOString() };
+  APP.users.push(user);
+  APP.user = user;
+  APP.scores[user.id] = APP.scores[user.id] || {};
+  APP.progress[user.id] = APP.progress[user.id] || {};
+  APP.badges[user.id] = APP.badges[user.id] || [];
+  save();
+  nav('dashboard');
+}
+
+function getTotalScore(uid) {
+  const s = APP.scores[uid] || {};
+  return Object.values(s).reduce((a,b) => a + (b||0), 0);
+}
+
+function getTotalProgress(uid) {
+  const p = APP.progress[uid] || {};
+  const total = Object.keys(MATERIALS).length;
+  if (!total) return 0;
+  return Math.round(Object.values(p).reduce((a,b) => a+b, 0) / (total * 100) * 100);
+}
+
+function renderDashboard() {
+  if (!APP.user) return renderRegister();
+  const uid = APP.user.id;
+  const totalScore = getTotalScore(uid);
+  const totalProg = getTotalProgress(uid);
+  const userBadges = APP.badges[uid] || [];
+
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-5xl mx-auto w-full">
+    <!-- Header -->
+    <header class="flex items-center justify-between mb-6 anim-fade">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent to-action flex items-center justify-center font-heading font-bold text-bg">${APP.user.avatar}</div>
+        <div>
+          <h1 class="font-heading text-lg font-bold text-accent" id="dash-title">Learnify</h1>
+          <p class="text-xs text-text/40">${APP.user.kelas}</p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="nav('flowchart')" class="p-2 rounded-lg bg-surface border border-white/5 hover:border-accent/30 transition" title="Flowchart"><i data-lucide="git-branch" class="w-4 h-4"></i></button>
+        <button onclick="nav('badges')" class="p-2 rounded-lg bg-surface border border-white/5 hover:border-accent/30 transition" title="Badge"><i data-lucide="award" class="w-4 h-4"></i></button>
+        <button onclick="APP.user=null;nav('register')" class="p-2 rounded-lg bg-surface border border-white/5 hover:border-red-400/30 transition text-red-400" title="Keluar"><i data-lucide="log-out" class="w-4 h-4"></i></button>
+      </div>
+    </header>
+
+    <!-- Welcome Card -->
+    <div class="bg-gradient-to-r from-action/20 to-accent/10 border border-white/5 rounded-2xl p-5 mb-6 anim-fade anim-d1">
+      <p class="text-text/50 text-sm" id="welcome-msg">${APP.config.welcome_text}</p>
+      <h2 class="text-xl font-bold mt-1">Halo, ${APP.user.name}! 👋</h2>
+      <div class="flex gap-4 mt-4">
+        <div class="flex items-center gap-2"><i data-lucide="flame" class="w-4 h-4 text-amber-400"></i><span class="text-sm font-medium">${totalScore} XP</span></div>
+        <div class="flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4 text-accent"></i><span class="text-sm font-medium">${userBadges.length} Badge</span></div>
+        <div class="flex items-center gap-2"><i data-lucide="bar-chart-2" class="w-4 h-4 text-action"></i><span class="text-sm font-medium">${totalProg}%</span></div>
+      </div>
+      <!-- Progress bar -->
+      <div class="mt-3 h-2 bg-bg rounded-full overflow-hidden"><div class="h-full bg-gradient-to-r from-accent to-action rounded-full transition-all duration-700" style="width:${totalProg}%"></div></div>
+    </div>
+
+    <!-- Menu Grid -->
+    <h3 class="font-heading text-sm text-text/40 uppercase tracking-wider mb-3 anim-fade anim-d2">Materi Pembelajaran</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      ${Object.entries(MATERIALS).map(([key, m], i) => {
+        const prog = APP.progress[uid]?.[key] || 0;
+        return `<button onclick="nav('material','${key}')" class="bg-surface border border-white/5 rounded-xl p-4 text-left hover:border-accent/30 transition group anim-fade anim-d${i+1}">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center mb-3" style="background:${m.color}20"><i data-lucide="${m.icon}" class="w-5 h-5" style="color:${m.color}"></i></div>
+          <p class="font-medium text-sm">${m.title}</p>
+          <div class="mt-2 h-1.5 bg-bg rounded-full overflow-hidden"><div class="h-full rounded-full transition-all" style="width:${prog}%;background:${m.color}"></div></div>
+          <p class="text-xs text-text/30 mt-1">${Math.round(prog)}%</p>
+        </button>`;
+      }).join('')}
+    </div>
+
+    <!-- Quick Actions -->
+    <h3 class="font-heading text-sm text-text/40 uppercase tracking-wider mb-3 anim-fade anim-d3">Fitur Lainnya</h3>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      ${[
+        { label:'Quick Quiz', icon:'zap', color:'#f59e0b', page:'quiz' },
+        { label:'Drag & Drop Game', icon:'gamepad-2', color:'#10b981', page:'game' },
+        { label:'Tanya Jawab', icon:'message-circle', color:'#7c3aed', page:'qa' },
+        { label:'Leaderboard', icon:'trophy', color:'#00e5ff', page:'leaderboard' }
+      ].map((f,i) => `<button onclick="nav('${f.page}')" class="bg-surface border border-white/5 rounded-xl p-4 flex items-center gap-3 hover:border-accent/30 transition anim-fade anim-d${i+1}">
+        <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style="background:${f.color}20"><i data-lucide="${f.icon}" class="w-4 h-4" style="color:${f.color}"></i></div>
+        <span class="text-sm font-medium">${f.label}</span>
+      </button>`).join('')}
+    </div>
+
+    <!-- Feedback -->
+    <button onclick="nav('feedback')" class="w-full bg-surface border border-white/5 rounded-xl p-4 flex items-center gap-3 hover:border-accent/30 transition anim-fade anim-d4 mb-6">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center bg-pink-500/20 flex-shrink-0"><i data-lucide="heart" class="w-4 h-4 text-pink-400"></i></div>
+      <div class="text-left"><p class="text-sm font-medium">Kirim Feedback</p><p class="text-xs text-text/40">Bantu kami menjadi lebih baik</p></div>
+    </button>
+  </div>`;
+}
+
+function renderMaterial() {
+  const key = APP.pageData;
+  const m = MATERIALS[key];
+  if (!m) return renderDashboard();
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <div class="flex items-center gap-3 mb-6 anim-fade">
+      <div class="w-12 h-12 rounded-xl flex items-center justify-center" style="background:${m.color}20"><i data-lucide="${m.icon}" class="w-6 h-6" style="color:${m.color}"></i></div>
+      <div><h1 class="text-2xl font-bold">${m.title}</h1><p class="text-sm text-text/40">${m.lessons.length} Materi Micro-Learning</p></div>
+    </div>
+    <div class="space-y-3">
+      ${m.lessons.map((l,i) => `<button onclick="nav('lesson','${key}:${i}')" class="w-full bg-surface border border-white/5 rounded-xl p-4 flex items-center gap-4 hover:border-accent/30 transition text-left anim-fade" style="animation-delay:${i*.1}s">
+        <div class="w-10 h-10 rounded-lg bg-bg flex items-center justify-center font-heading font-bold" style="color:${m.color}">${i+1}</div>
+        <div class="flex-1 min-w-0"><p class="font-medium text-sm">${l.title}</p><p class="text-xs text-text/30 mt-1 truncate">${l.content.slice(0,60)}...</p></div>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-text/20 flex-shrink-0"></i>
+      </button>`).join('')}
+    </div>
+    <button onclick="nav('quiz',{subject:APP.pageData})" class="w-full mt-6 py-3 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-xl hover:opacity-90 transition anim-fade">Mulai Quiz ${m.title}</button>
+  </div>`;
+}
+
+function renderLesson() {
+  const [key, idx] = APP.pageData.split(':');
+  const m = MATERIALS[key];
+  const lesson = m.lessons[parseInt(idx)];
+  const uid = APP.user.id;
+  // Mark progress
+  if (!APP.progress[uid]) APP.progress[uid] = {};
+  const lessonProg = 100 / m.lessons.length;
+  APP.progress[uid][key] = Math.min(100, (APP.progress[uid][key] || 0) + lessonProg);
+  // dedupe
+  const progKey = `${key}_${idx}`;
+  if (!APP._viewedLessons) APP._viewedLessons = new Set();
+  if (APP._viewedLessons.has(progKey)) { /* don't add again */ } else { APP._viewedLessons.add(progKey); save(); }
+  checkBadges();
+
+  const terms = lesson.terms ? Object.entries(lesson.terms) : [];
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('material','${key}')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> ${m.title}</button>
+    <div class="anim-fade">
+      <span class="text-xs font-heading px-3 py-1 rounded-full border border-white/10 text-text/40">Lesson ${parseInt(idx)+1}/${m.lessons.length}</span>
+      <h1 class="text-2xl font-bold mt-4 mb-2">${lesson.title}</h1>
+      <div class="bg-surface border border-white/5 rounded-2xl p-6 mb-6">
+        <p class="leading-relaxed text-text/80">${lesson.content}</p>
+      </div>
+      ${terms.length ? `<h3 class="font-heading text-sm text-text/40 uppercase tracking-wider mb-3">📖 Klik untuk Info Lebih Lanjut</h3>
+      <div class="space-y-2 mb-6">${terms.map(([term, def]) => `<details class="bg-surface border border-white/5 rounded-xl group">
+        <summary class="p-4 cursor-pointer flex items-center justify-between text-sm font-medium hover:text-accent transition"><span>💡 ${term}</span><i data-lucide="chevron-down" class="w-4 h-4 text-text/30 group-open:rotate-180 transition-transform"></i></summary>
+        <div class="px-4 pb-4 text-sm text-text/60">${def}</div>
+      </details>`).join('')}</div>` : ''}
+      <div class="flex gap-3">
+        ${parseInt(idx) > 0 ? `<button onclick="nav('lesson','${key}:${parseInt(idx)-1}')" class="flex-1 py-3 bg-surface border border-white/10 rounded-xl hover:border-accent/30 transition font-medium text-sm">← Sebelumnya</button>` : ''}
+        ${parseInt(idx) < m.lessons.length - 1 ? `<button onclick="nav('lesson','${key}:${parseInt(idx)+1}')" class="flex-1 py-3 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-xl hover:opacity-90 transition text-sm">Selanjutnya →</button>` : `<button onclick="nav('quiz',{subject:'${key}'})" class="flex-1 py-3 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-xl hover:opacity-90 transition text-sm">Mulai Quiz →</button>`}
+      </div>
+    </div>
+  </div>`;
+}
+
+// ─── Quiz ───
+const QUIZ_QUESTIONS = {
+  hardware: [
+    { q:'CPU adalah singkatan dari?', opts:['Central Processing Unit','Computer Personal Unit','Central Program Utility','Core Processing Unit'], ans:0 },
+    { q:'Manakah yang termasuk perangkat output?', opts:['Keyboard','Mouse','Monitor','Scanner'], ans:2 },
+    { q:'SSD lebih cepat dari HDD karena?', opts:['Lebih besar','Menggunakan flash memory','Lebih murah','Punya kipas'], ans:1 },
+  ],
+  software: [
+    { q:'Sistem operasi termasuk jenis software?', opts:['Application','System','Programming','Utility'], ans:1 },
+    { q:'Linux bersifat?', opts:['Closed Source','Freeware','Open Source','Shareware'], ans:2 },
+    { q:'IDE digunakan untuk?', opts:['Mengedit foto','Menulis kode program','Browsing internet','Mengelola file'], ans:1 },
+  ],
+  network: [
+    { q:'LAN adalah jaringan?', opts:['Luas','Metropolitan','Lokal','Global'], ans:2 },
+    { q:'DNS berfungsi untuk?', opts:['Menyimpan file','Mengubah domain ke IP','Mengirim email','Mencetak dokumen'], ans:1 },
+    { q:'HTTPS lebih aman karena?', opts:['Lebih cepat','Terenkripsi','Gratis','Terbaru'], ans:1 },
+  ],
+  coding: [
+    { q:'Bahasa yang paling mudah untuk pemula?', opts:['C++','Assembly','Python','Rust'], ans:2 },
+    { q:'HTML digunakan untuk?', opts:['Styling','Struktur halaman web','Database','Animasi'], ans:1 },
+    { q:'Apa itu variabel?', opts:['Tipe font','Wadah penyimpan data','Jenis warna','Ukuran layar'], ans:1 },
+  ]
+};
+
+let quizState = {};
+function renderQuiz() {
+  const subject = APP.pageData?.subject || 'hardware';
+  const questions = QUIZ_QUESTIONS[subject] || QUIZ_QUESTIONS.hardware;
+  if (!quizState.active || quizState.subject !== subject) {
+    quizState = { active: true, subject, current: 0, score: 0, timer: 10, answered: false, done: false, selected: -1 };
+  }
+  if (quizState.done) return renderQuizResult(subject);
+
+  const q = questions[quizState.current];
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="quizState={};nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <div class="anim-fade">
+      <div class="flex items-center justify-between mb-6">
+        <span class="font-heading text-sm text-text/40">Quick Quiz • ${MATERIALS[subject].title}</span>
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface border border-white/10">
+          <i data-lucide="clock" class="w-4 h-4 text-amber-400"></i>
+          <span id="quizTimer" class="font-heading font-bold ${quizState.timer <= 3 ? 'text-red-400' : 'text-accent'}">${quizState.timer}s</span>
+        </div>
+      </div>
+      <!-- Progress -->
+      <div class="flex gap-1.5 mb-6">${questions.map((_,i) => `<div class="flex-1 h-1.5 rounded-full ${i < quizState.current ? 'bg-accent' : i === quizState.current ? 'bg-action' : 'bg-surface'}"></div>`).join('')}</div>
+      <div class="bg-surface border border-white/5 rounded-2xl p-6 mb-6">
+        <p class="text-xs text-text/30 mb-2">Pertanyaan ${quizState.current+1}/${questions.length}</p>
+        <h2 class="text-lg font-bold">${q.q}</h2>
+      </div>
+      <div class="space-y-3" id="quizOpts">
+        ${q.opts.map((opt, i) => {
+          let cls = 'bg-surface border border-white/5 hover:border-accent/30';
+          if (quizState.answered) {
+            if (i === q.ans) cls = 'bg-emerald-500/20 border border-emerald-400';
+            else if (i === quizState.selected && i !== q.ans) cls = 'bg-red-500/20 border border-red-400';
+          }
+          return `<button onclick="answerQuiz(${i})" class="w-full ${cls} rounded-xl p-4 text-left transition text-sm font-medium ${quizState.answered ? 'pointer-events-none' : ''}">${'ABCD'[i]}. ${opt}</button>`;
+        }).join('')}
+      </div>
+    </div>
+  </div>`;
+}
+
+function answerQuiz(idx) {
+  if (quizState.answered) return;
+  quizState.answered = true;
+  quizState.selected = idx;
+  const questions = QUIZ_QUESTIONS[quizState.subject];
+  if (idx === questions[quizState.current].ans) quizState.score += Math.round(100 / questions.length);
+  clearInterval(window._quizInterval);
+  render();
+  setTimeout(() => {
+    quizState.current++;
+    if (quizState.current >= questions.length) { quizState.done = true; }
+    else { quizState.answered = false; quizState.selected = -1; quizState.timer = 10; }
+    render();
+    if (!quizState.done) startQuizTimer();
+  }, 1200);
+}
+
+function startQuizTimer() {
+  clearInterval(window._quizInterval);
+  quizState.timer = 10;
+  window._quizInterval = setInterval(() => {
+    quizState.timer--;
+    const el = document.getElementById('quizTimer');
+    if (el) { el.textContent = quizState.timer + 's'; if (quizState.timer <= 3) el.classList.add('text-red-400'); }
+    if (quizState.timer <= 0) { clearInterval(window._quizInterval); answerQuiz(-1); }
+  }, 1000);
+}
+
+function renderQuizResult(subject) {
+  const uid = APP.user.id;
+  if (!APP.scores[uid]) APP.scores[uid] = {};
+  APP.scores[uid][subject] = Math.max(APP.scores[uid][subject] || 0, quizState.score);
+  save(); checkBadges();
+  return `<div class="h-full flex items-center justify-center p-4">
+    <div class="text-center anim-fade max-w-sm">
+      <div class="text-6xl mb-4" style="animation:countUp .5s ease both">${quizState.score >= 70 ? '🎉' : '💪'}</div>
+      <h2 class="text-2xl font-bold mb-2">Quiz Selesai!</h2>
+      <p class="text-4xl font-heading font-bold text-accent mb-2" style="animation:countUp .5s ease .2s both">${quizState.score}</p>
+      <p class="text-text/40 mb-6">dari 100 poin</p>
+      <div class="flex gap-3">
+        <button onclick="quizState={};nav('quiz',{subject:'${subject}'})" class="flex-1 py-3 bg-surface border border-white/10 rounded-xl hover:border-accent/30 transition text-sm font-medium">Ulangi</button>
+        <button onclick="quizState={};nav('dashboard')" class="flex-1 py-3 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-xl text-sm">Dashboard</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ─── Q&A ───
+function renderQA() {
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <h1 class="text-2xl font-bold mb-2 anim-fade">💬 Tanya Jawab IT</h1>
+    <p class="text-text/40 text-sm mb-6 anim-fade anim-d1">Cari jawaban atau kirim pertanyaan baru</p>
+    <div class="relative mb-6 anim-fade anim-d1">
+      <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-text/30"></i>
+      <input id="qaSearch" type="text" placeholder="Ketik pertanyaan..." oninput="filterQA()" class="w-full pl-11 pr-4 py-3 bg-surface border border-white/10 rounded-xl text-text focus:border-accent focus:outline-none transition">
+    </div>
+    <div id="qaResults" class="space-y-2 mb-6">
+      ${FAQ_DATA.map((f,i) => `<details class="bg-surface border border-white/5 rounded-xl qa-item anim-fade" style="animation-delay:${i*.05}s" data-q="${f.q.toLowerCase()}">
+        <summary class="p-4 cursor-pointer text-sm font-medium hover:text-accent transition">${f.q}</summary>
+        <div class="px-4 pb-4 text-sm text-text/60">${f.a}</div>
+      </details>`).join('')}
+    </div>
+    <div id="qaNotFound" class="hidden bg-surface border border-white/5 rounded-xl p-6 text-center">
+      <p class="text-text/50 mb-3 text-sm">Pertanyaan tidak ditemukan</p>
+      <form onsubmit="submitQuestion(event)">
+        <label for="qaQ" class="block text-sm text-left mb-1 text-text/50">Kirim pertanyaan ke guru:</label>
+        <textarea id="qaQ" rows="2" placeholder="Tulis pertanyaanmu..." class="w-full p-3 bg-bg border border-white/10 rounded-lg text-text text-sm mb-3 focus:border-accent focus:outline-none"></textarea>
+        <button type="submit" class="px-6 py-2 bg-action text-white rounded-lg text-sm font-medium hover:opacity-90 transition">Kirim</button>
+      </form>
+      <div id="qaSent" class="hidden mt-3 text-emerald-400 text-sm">✓ Pertanyaan terkirim!</div>
+    </div>
+  </div>`;
+}
+
+function filterQA() {
+  const val = document.getElementById('qaSearch').value.toLowerCase();
+  const items = document.querySelectorAll('.qa-item');
+  let found = 0;
+  items.forEach(el => { const match = el.dataset.q.includes(val); el.classList.toggle('hidden', !match); if (match) found++; });
+  document.getElementById('qaNotFound').classList.toggle('hidden', found > 0 || !val);
+}
+
+function submitQuestion(e) {
+  e.preventDefault();
+  document.getElementById('qaSent').classList.remove('hidden');
+  document.getElementById('qaQ').value = '';
+}
+
+// ─── Drag & Drop Game ───
+function renderGame() {
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <h1 class="text-2xl font-bold mb-2 anim-fade">🎮 Klasifikasi Perangkat</h1>
+    <p class="text-text/40 text-sm mb-4 anim-fade anim-d1">Seret perangkat ke kategori yang benar!</p>
+    <div id="gameScore" class="text-sm text-accent font-heading mb-4 anim-fade anim-d1">Skor: 0 / 9</div>
+    <!-- Drag items -->
+    <div id="dragItems" class="flex flex-wrap gap-2 mb-6 anim-fade anim-d2">
+      ${[
+        {name:'Keyboard',cat:'input'},{name:'Mouse',cat:'input'},{name:'Webcam',cat:'input'},
+        {name:'Monitor',cat:'output'},{name:'Speaker',cat:'output'},{name:'Printer',cat:'output'},
+        {name:'SSD',cat:'storage'},{name:'Flash Drive',cat:'storage'},{name:'Hard Disk',cat:'storage'}
+      ].sort(() => Math.random()-.5).map(d => `<div class="drag-item px-4 py-2 bg-surface border border-white/10 rounded-lg cursor-grab text-sm font-medium hover:border-accent/30 transition select-none" draggable="true" data-cat="${d.cat}" data-name="${d.name}">${d.name}</div>`).join('')}
+    </div>
+    <!-- Drop zones -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 anim-fade anim-d3">
+      ${[{id:'input',label:'🖱️ Input',color:'#00e5ff'},{id:'output',label:'🖥️ Output',color:'#7c3aed'},{id:'storage',label:'💾 Storage',color:'#f59e0b'}].map(z =>
+        `<div class="drop-zone min-h-[120px] bg-surface/50 border-2 border-dashed border-white/10 rounded-xl p-3 transition" data-zone="${z.id}">
+          <p class="text-xs font-heading font-bold mb-2" style="color:${z.color}">${z.label}</p>
+          <div class="dropped-items space-y-1"></div>
+        </div>`
+      ).join('')}
+    </div>
+    <div id="gameResult" class="hidden mt-6 text-center bg-surface border border-white/5 rounded-2xl p-6">
+      <p id="gameResultText" class="text-lg font-bold"></p>
+      <button onclick="nav('game')" class="mt-3 px-6 py-2 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-lg text-sm">Main Lagi</button>
+    </div>
+  </div>`;
+}
+
+function initDragDrop() {
+  let dragEl = null, gameCorrect = 0, gameTotal = 0;
+  const totalItems = document.querySelectorAll('.drag-item').length;
+
+  document.querySelectorAll('.drag-item').forEach(el => {
+    el.addEventListener('dragstart', e => { dragEl = el; el.style.opacity = '.4'; e.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragend', () => { if (dragEl) dragEl.style.opacity = '1'; });
+    // Touch support
+    let touchClone = null;
+    el.addEventListener('touchstart', e => {
+      dragEl = el;
+      touchClone = el.cloneNode(true);
+      touchClone.style.cssText = 'position:fixed;z-index:9999;pointer-events:none;opacity:.7;';
+      document.body.appendChild(touchClone);
+    }, {passive:true});
+    el.addEventListener('touchmove', e => {
+      e.preventDefault();
+      if (touchClone) { const t = e.touches[0]; touchClone.style.left = t.clientX - 40 + 'px'; touchClone.style.top = t.clientY - 20 + 'px'; }
+    }, {passive:false});
+    el.addEventListener('touchend', e => {
+      if (touchClone) { touchClone.remove(); touchClone = null; }
+      const t = e.changedTouches[0];
+      const dropZone = document.elementFromPoint(t.clientX, t.clientY)?.closest('.drop-zone');
+      if (dropZone && dragEl) handleDrop(dropZone);
+    });
+  });
+
+  document.querySelectorAll('.drop-zone').forEach(zone => {
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+    zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('drag-over'); handleDrop(zone); });
+  });
+
+  function handleDrop(zone) {
+    if (!dragEl) return;
+    const cat = dragEl.dataset.cat;
+    const correct = zone.dataset.zone === cat;
+    gameTotal++;
+    if (correct) {
+      gameCorrect++;
+      const item = document.createElement('div');
+      item.className = 'text-xs px-2 py-1 bg-emerald-500/20 text-emerald-300 rounded border border-emerald-500/30';
+      item.textContent = '✓ ' + dragEl.dataset.name;
+      zone.querySelector('.dropped-items').appendChild(item);
+      dragEl.remove();
+    } else {
+      dragEl.classList.add('shake');
+      dragEl.style.borderColor = '#ef4444';
+      setTimeout(() => { dragEl.classList.remove('shake'); dragEl.style.borderColor = ''; }, 500);
+    }
+    dragEl = null;
+    document.getElementById('gameScore').textContent = `Skor: ${gameCorrect} / ${totalItems}`;
+    if (gameCorrect >= totalItems) {
+      const score = Math.round(gameCorrect / totalItems * 100);
+      const uid = APP.user.id;
+      if (!APP.scores[uid]) APP.scores[uid] = {};
+      APP.scores[uid].dragdrop = Math.max(APP.scores[uid].dragdrop || 0, score);
+      save(); checkBadges();
+      const res = document.getElementById('gameResult');
+      res.classList.remove('hidden');
+      document.getElementById('gameResultText').textContent = `🎉 Sempurna! Skor: ${score}/100`;
+    }
+  }
+}
+
+// ─── Leaderboard ───
+function renderLeaderboard() {
+  const ranked = APP.users.map(u => ({ ...u, score: getTotalScore(u.id), prog: getTotalProgress(u.id) })).sort((a,b) => b.score - a.score);
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <h1 class="text-2xl font-bold mb-6 anim-fade">🏆 Leaderboard</h1>
+    <div class="space-y-2">
+      ${ranked.length ? ranked.map((u,i) => {
+        const medals = ['🥇','🥈','🥉'];
+        const isMe = u.id === APP.user?.id;
+        return `<div class="flex items-center gap-3 bg-surface border ${isMe?'border-accent/30':'border-white/5'} rounded-xl p-4 anim-fade" style="animation-delay:${i*.05}s">
+          <span class="font-heading font-bold text-lg w-8 text-center">${i<3?medals[i]:i+1}</span>
+          <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-accent/30 to-action/30 flex items-center justify-center font-heading font-bold text-sm">${u.avatar || u.name[0]}</div>
+          <div class="flex-1 min-w-0"><p class="font-medium text-sm ${isMe?'text-accent':''}">${u.name} ${isMe?'(Kamu)':''}</p><p class="text-xs text-text/30">${u.kelas}</p></div>
+          <div class="text-right"><p class="font-heading font-bold text-accent text-sm">${u.score} XP</p><p class="text-xs text-text/30">${u.prog}%</p></div>
+        </div>`;
+      }).join('') : '<p class="text-text/40 text-center py-8">Belum ada data</p>'}
+    </div>
+  </div>`;
+}
+
+// ─── Feedback ───
+function renderFeedback() {
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <h1 class="text-2xl font-bold mb-2 anim-fade">💌 Feedback</h1>
+    <p class="text-text/40 text-sm mb-6 anim-fade anim-d1">Bantu kami meningkatkan aplikasi ini</p>
+    <form onsubmit="submitFeedback(event)" class="space-y-4 anim-fade anim-d2">
+      <div>
+        <label class="block text-sm font-medium mb-2">Seberapa puas kamu?</label>
+        <div class="flex gap-3" id="ratingBtns">
+          ${['😞','😐','🙂','😊','🤩'].map((e,i) => `<button type="button" onclick="setRating(${i+1})" class="rating-btn w-12 h-12 text-2xl rounded-xl bg-surface border border-white/10 hover:border-accent/30 transition flex items-center justify-center" data-r="${i+1}">${e}</button>`).join('')}
+        </div>
+        <input type="hidden" id="fbRating" value="">
+      </div>
+      <div>
+        <label for="fbWhat" class="block text-sm font-medium mb-1.5">Apa yang paling kamu suka?</label>
+        <select id="fbWhat" class="w-full px-4 py-3 bg-surface border border-white/10 rounded-xl text-text focus:border-accent focus:outline-none">
+          <option>Materi yang lengkap</option><option>Game edukatif</option><option>Tampilan modern</option><option>Quiz interaktif</option><option>Lainnya</option>
+        </select>
+      </div>
+      <div>
+        <label for="fbMsg" class="block text-sm font-medium mb-1.5">Saran / Masukan</label>
+        <textarea id="fbMsg" rows="3" placeholder="Tulis saran kamu..." class="w-full p-3 bg-surface border border-white/10 rounded-xl text-text text-sm focus:border-accent focus:outline-none"></textarea>
+      </div>
+      <button type="submit" class="w-full py-3 bg-gradient-to-r from-accent to-action text-bg font-bold rounded-xl hover:opacity-90 transition">Kirim Feedback</button>
+    </form>
+    <div id="fbSuccess" class="hidden text-center py-8 anim-fade">
+      <div class="text-5xl mb-3">🎉</div>
+      <p class="text-lg font-bold">Terima Kasih!</p>
+      <p class="text-text/40 text-sm mt-1">Feedback kamu sangat berarti bagi kami</p>
+      <button onclick="nav('dashboard')" class="mt-4 px-6 py-2 bg-surface border border-white/10 rounded-lg text-sm">Kembali</button>
+    </div>
+  </div>`;
+}
+
+function setRating(r) {
+  document.getElementById('fbRating').value = r;
+  document.querySelectorAll('.rating-btn').forEach(b => { b.classList.toggle('border-accent', parseInt(b.dataset.r) <= r); b.classList.toggle('bg-accent/10', parseInt(b.dataset.r) <= r); });
+}
+
+function submitFeedback(e) {
+  e.preventDefault();
+  e.target.classList.add('hidden');
+  document.getElementById('fbSuccess').classList.remove('hidden');
+}
+
+// ─── Badges ───
+function checkBadges() {
+  if (!APP.user) return;
+  const uid = APP.user.id;
+  if (!APP.badges[uid]) APP.badges[uid] = [];
+  const prog = APP.progress[uid] || {};
+  const scores = APP.scores[uid] || {};
+  BADGES.forEach(b => {
+    if (!APP.badges[uid].includes(b.id) && b.req(prog, scores)) APP.badges[uid].push(b.id);
+  });
+  save();
+}
+
+function renderBadges() {
+  const uid = APP.user.id;
+  const earned = APP.badges[uid] || [];
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <h1 class="text-2xl font-bold mb-6 anim-fade">🏅 Badge Collection</h1>
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+      ${BADGES.map((b,i) => {
+        const has = earned.includes(b.id);
+        return `<div class="bg-surface border ${has?'border-accent/30':'border-white/5'} rounded-xl p-4 text-center ${has?'badge-pop':''} anim-fade" style="animation-delay:${i*.1}s;${has?'':'opacity:.4'}">
+          <div class="text-3xl mb-2">${b.icon}</div>
+          <p class="font-bold text-sm">${b.name}</p>
+          <p class="text-xs text-text/40 mt-1">${b.desc}</p>
+          ${has?'<span class="inline-block mt-2 text-xs text-accent font-heading">✓ Earned</span>':'<span class="inline-block mt-2 text-xs text-text/20">Locked</span>'}
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+// ─── Flowchart ───
+function renderFlowchart() {
+  return `<div class="h-full overflow-auto p-4 md:p-6 max-w-3xl mx-auto w-full">
+    <button onclick="nav('dashboard')" class="flex items-center gap-2 text-text/50 hover:text-accent transition mb-6 text-sm"><i data-lucide="arrow-left" class="w-4 h-4"></i> Dashboard</button>
+    <h1 class="text-2xl font-bold mb-2 anim-fade">📊 Alur Aplikasi</h1>
+    <p class="text-text/40 text-sm mb-6 anim-fade anim-d1">Flowchart navigasi dan logika aplikasi</p>
+    <div class="space-y-3 anim-fade anim-d2">
+      ${[
+        { step:'Splash Screen', desc:'Animasi pembuka 3 detik', icon:'play', color:'#00e5ff' },
+        { step:'Register / Login', desc:'Pendaftaran akun siswa', icon:'user-plus', color:'#7c3aed' },
+        { step:'Dashboard', desc:'Profil, progres, menu utama', icon:'layout-dashboard', color:'#f59e0b' },
+        { step:'Pilih Materi', desc:'Hardware / Software / Jaringan / Coding', icon:'book-open', color:'#10b981' },
+        { step:'Micro-Learning', desc:'Baca materi, klik istilah IT', icon:'file-text', color:'#00e5ff' },
+        { step:'Quick Quiz', desc:'10 detik per soal, skor otomatis', icon:'zap', color:'#f59e0b' },
+        { step:'Drag & Drop Game', desc:'Klasifikasi perangkat komputer', icon:'gamepad-2', color:'#10b981' },
+        { step:'Update Skor & Badge', desc:'Simpan ke leaderboard', icon:'trophy', color:'#7c3aed' },
+        { step:'Feedback', desc:'Kuesioner kepuasan pengguna', icon:'heart', color:'#ec4899' }
+      ].map((s,i) => `<div class="flex gap-3 items-start">
+        <div class="flex flex-col items-center">
+          <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style="background:${s.color}20"><i data-lucide="${s.icon}" class="w-5 h-5" style="color:${s.color}"></i></div>
+          ${i < 8 ? '<div class="w-0.5 h-6 bg-white/10 mt-1"></div>' : ''}
+        </div>
+        <div class="pt-1"><p class="font-bold text-sm">${s.step}</p><p class="text-xs text-text/40">${s.desc}</p></div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ─── Element SDK ───
+const defaultConfig = {
+  app_title: 'Learnify',
+  welcome_text: 'Selamat Datang di Learnify',
+  background_color: '#0a0e1a',
+  surface_color: '#131829',
+  text_color: '#e0e7ff',
+  accent_color: '#00e5ff',
+  action_color: '#7c3aed',
+  font_family: 'Space Grotesk',
+  font_size: 16
+};
+
+function applyConfig(config) {
+  APP.config.app_title = config.app_title || defaultConfig.app_title;
+  APP.config.welcome_text = config.welcome_text || defaultConfig.welcome_text;
+  const root = document.documentElement;
+  root.style.setProperty('--bg', config.background_color || defaultConfig.background_color);
+  root.style.setProperty('--surface', config.surface_color || defaultConfig.surface_color);
+  root.style.setProperty('--text', config.text_color || defaultConfig.text_color);
+
+  document.body.style.backgroundColor = config.background_color || defaultConfig.background_color;
+  document.body.style.color = config.text_color || defaultConfig.text_color;
+  const font = config.font_family || defaultConfig.font_family;
+  document.body.style.fontFamily = `${font}, Space Grotesk, sans-serif`;
+  // Update visible elements
+  const splashT = document.getElementById('splash-title');
+  if (splashT) splashT.textContent = APP.config.app_title;
+  const dashT = document.getElementById('dash-title');
+  if (dashT) dashT.textContent = APP.config.app_title;
+  const welc = document.getElementById('welcome-msg');
+  if (welc) welc.textContent = APP.config.welcome_text;
+}
+
+window.elementSdk.init({
+  defaultConfig,
+  onConfigChange: async (config) => { applyConfig(config); },
+  mapToCapabilities: (config) => ({
+    recolorables: [
+      { get: () => config.background_color || defaultConfig.background_color, set: v => { config.background_color = v; window.elementSdk.setConfig({ background_color: v }); } },
+      { get: () => config.surface_color || defaultConfig.surface_color, set: v => { config.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); } },
+      { get: () => config.text_color || defaultConfig.text_color, set: v => { config.text_color = v; window.elementSdk.setConfig({ text_color: v }); } },
+      { get: () => config.accent_color || defaultConfig.accent_color, set: v => { config.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); } },
+      { get: () => config.action_color || defaultConfig.action_color, set: v => { config.action_color = v; window.elementSdk.setConfig({ action_color: v }); } },
+    ],
+    borderables: [],
+    fontEditable: { get: () => config.font_family || defaultConfig.font_family, set: v => { config.font_family = v; window.elementSdk.setConfig({ font_family: v }); } },
+    fontSizeable: { get: () => config.font_size || defaultConfig.font_size, set: v => { config.font_size = v; window.elementSdk.setConfig({ font_size: v }); } }
+  }),
+  mapToEditPanelValues: (config) => new Map([
+    ['app_title', config.app_title || defaultConfig.app_title],
+    ['welcome_text', config.welcome_text || defaultConfig.welcome_text]
+  ])
+});
+
+// Auto-login if user exists
+const lastUser = APP.users[APP.users.length - 1];
+if (lastUser) APP.user = lastUser;
+
+// Start quiz timer when on quiz page
+const origNav = nav;
+nav = function(page, data) { clearInterval(window._quizInterval); origNav(page, data); if (page === 'quiz' && !quizState.done) setTimeout(() => startQuizTimer(), 100); };
+
+render();
+</script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9f53e4d38132ea7a',t:'MTc3NzY5MjA2Ni4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
